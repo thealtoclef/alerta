@@ -1,11 +1,7 @@
 # alerta
 
-Custom Alerta image containing the plugins used by the homelab:
-
-- `runlore`: forwards firing/resolved Alerta alerts to RunLore and exposes the
-  `/api/webhooks/runlore` webhook that attaches RunLore findings as notes.
-- `telegram`: sends new alerts and all Alerta status transitions, including
-  resolved (`closed` / `expired`) notifications.
+Custom Alerta image with homelab plugins. Plugin source lives under
+`src/alerta_plugins/` and is installed into the image's Alerta environment.
 
 The repository is named `alerta` because the release workflow derives the image
 name from the repository name: `ghcr.io/thealtoclef/alerta`. The Python
