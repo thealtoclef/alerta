@@ -1,0 +1,53 @@
+[project]
+name = "alerta-plugins"
+version = "0.1.0"
+description = "Alerta plugins for RunLore findings and complete Telegram lifecycle notifications"
+requires-python = ">=3.11,<3.14"
+license = "MIT"
+dependencies = [
+    "alerta-server>=9.4.0",
+    "requests>=2.32.0",
+]
+
+[project.entry-points."alerta.plugins"]
+runlore = "alerta_plugins.runlore:RunLore"
+telegram = "alerta_plugins.telegram:TelegramBot"
+
+[project.entry-points."alerta.webhooks"]
+runlore = "alerta_plugins.runlore:RunLoreFindings"
+
+[dependency-groups]
+test = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+]
+lint = [
+    "ruff>=0.14.0,<0.15",
+    "ty>=1.0",
+]
+
+[tool.uv]
+default-groups = ["test", "lint"]
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+extend-select = ["I", "B", "C4", "UP", "SIM"]
+ignore = ["BLE001"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["RUF059"]
+
+[tool.ty.environment]
+python-version = "3.11"
