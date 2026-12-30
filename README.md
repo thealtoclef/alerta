@@ -29,7 +29,7 @@ wheel into `/venv`, and removes the bundled `alerta-telegram` package so the
 
 ```text
 ghcr.io/thealtoclef/alerta:latest
-ghcr.io/thealtoclef/alerta:0.1.0
+ghcr.io/thealtoclef/alerta:<version.txt>
 ```
 
 ## Alerta configuration
@@ -68,6 +68,11 @@ DASHBOARD_URL=https://alerta.thealtoclef.com
 `TELEGRAM_STATUS_CHANGE` delivery is enabled automatically for every status
 transition. `TELEGRAM_WEBHOOK_URL` enables the ack/close/blackout inline buttons
 for active alerts.
+
+RunLore findings are posted only to Alerta's `runlore` custom webhook. The
+webhook attaches the finding as a note and sends a `[RunLore]` Telegram message
+through the same `TELEGRAM_TOKEN` / `TELEGRAM_CHAT_ID` configuration. No direct
+RunLore Telegram notification URL is configured.
 
 ## License
 

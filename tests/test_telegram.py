@@ -161,3 +161,52 @@ def test_repeat_alerts_are_not_sent(monkeypatch: pytest.MonkeyPatch, clean_env: 
     telegram.TelegramBot().post_receive(make_alert(repeat=True))
 
     assert calls == []
+
+
+def test_send_finding_formats_and_sends(monkeypatch: pytest.MonkeyPatch, clean_env: None) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        telegram.requests, "post", lambda url, **kwargs: calls.append({"url": url, **kwargs}) or FakeResponse()
+    )
+    monkeypatch.setenv("DASHBOARD_URL", "https://alerta.example")
+
+    sent = telegram.send_finding(
+        {
+            "title": "Pod is crash looping",
+            "alert_name": "PodCrashLooping",
+            "resource": "api-0",
+            "severity": "critical",
+            "confidence": 0.9,
+            "verdict": "root cause",
+            "text": "The container is OOMKilled.",
+        },
+        make_alert(),
+    )
+
+    assert sent is True
+    assert len(calls) == 1
+    payload = calls[0]["json"]
+    assert payload["chat_id"] == "111"
+    assert payload["parse_mode"] == "HTML"
+    assert payload["disable_notification"] is False
+    assert "reply_markup" not in payload
+    text = payload["text"]
+    assert "[RunLore] Pod is crash looping" in text
+    assert "PodCrashLooping on <code>api-0</code>" in text
+    assert "confidence: 0.90" in text
+    assert "verdict: root cause" in text
+    assert "The container is OOMKilled." in text
+    assert "https://alerta.example/#/alert/12345678-1234-1234-1234-123456789abc" in text
+
+
+def test_send_finding_uses_sound_severity_policy(monkeypatch: pytest.MonkeyPatch, clean_env: None) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        telegram.requests, "post", lambda url, **kwargs: calls.append({"url": url, **kwargs}) or FakeResponse()
+    )
+    monkeypatch.setenv("TELEGRAM_SOUND_NOTIFICATION_SEVERITY", "critical,major")
+
+    telegram.send_finding({"title": "Critical finding", "severity": "critical", "text": "urgent"})
+    telegram.send_finding({"title": "Minor finding", "severity": "minor", "text": "routine"})
+
+    assert [call["json"]["disable_notification"] for call in calls] == [False, True]

@@ -148,3 +148,54 @@ def test_webhook_ignores_unmatched_finding(monkeypatch: pytest.MonkeyPatch) -> N
     result = runlore.RunLoreFindings().incoming("", {}, {"alert_name": "Missing", "title": "Nope"})
 
     assert result == {"status": "ignored", "reason": "no matching alert", "alert_name": "Missing"}
+
+
+def test_webhook_notifies_via_alerta_once_per_new_finding(monkeypatch: pytest.MonkeyPatch) -> None:
+    notes: list[str] = []
+    notifications: list[tuple[dict[str, Any], Any]] = []
+
+    class FakeAlert:
+        id = "12345678-1234-1234-1234-123456789abc"
+        event = "PodCrashLooping"
+        resource = "api-0"
+        environment = "Production"
+        severity = "critical"
+        status = "open"
+        tags = ["namespace=api"]
+        attributes = {"namespace": "api"}
+        raw_data = {}
+        create_time = datetime(2026, 12, 30, 8, 0, tzinfo=UTC)
+        last_receive_time = datetime(2026, 12, 30, 8, 0, tzinfo=UTC)
+
+        def get_alert_notes(self, **_: Any) -> list[Any]:
+            return [SimpleNamespace(text=text) for text in notes]
+
+        def add_note(self, text: str) -> None:
+            notes.append(text)
+
+    monkeypatch.setattr(runlore.Alert, "find_all", lambda: [FakeAlert()])
+    monkeypatch.setattr(
+        runlore,
+        "send_finding",
+        lambda payload, alert: notifications.append((payload, alert)) or True,
+    )
+    payload = {
+        "alert_name": "PodCrashLooping",
+        "title": "Pod is crash looping",
+        "resource": "api-0",
+        "namespace": "api",
+        "environment": "Production",
+        "severity": "critical",
+        "confidence": 0.9,
+        "verdict": "root cause",
+        "text": "The container is OOMKilled.",
+    }
+
+    result = runlore.RunLoreFindings().incoming("", {}, payload)
+    duplicate = runlore.RunLoreFindings().incoming("", {}, payload)
+
+    assert result["attached"] == [FakeAlert.id]
+    assert duplicate["attached"] == []
+    assert len(notifications) == 1
+    assert notifications[0][0] == payload
+    assert notifications[0][1].id == FakeAlert.id

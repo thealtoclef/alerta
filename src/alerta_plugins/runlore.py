@@ -19,6 +19,8 @@ from alerta.models.alert import Alert
 from alerta.plugins import PluginBase
 from alerta.webhooks import WebhookBase
 
+from alerta_plugins.telegram import send_finding
+
 LOG = logging.getLogger("alerta.plugins.runlore")
 
 DEFAULT_RUNLORE_URL = "http://runlore.agent.svc.cluster.local:8080/webhook/alertmanager"
@@ -372,6 +374,13 @@ class RunLoreFindings(WebhookBase):
                 alert.id,
                 alert.event,
             )
+
+        if attached:
+            target = next((alert for alert in matches if alert.id in attached), None)
+            try:
+                send_finding(payload, target)
+            except Exception:
+                LOG.exception("runlore: failed to notify finding title=%s", title)
 
         return {
             "status": "ok",
