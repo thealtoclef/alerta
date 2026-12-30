@@ -112,6 +112,29 @@ def test_status_change_includes_buttons_for_active_status(monkeypatch: pytest.Mo
     assert [button["text"] for button in keyboard] == ["ack", "close", "blackout"]
 
 
+def test_status_change_skips_expired_after_closed(monkeypatch: pytest.MonkeyPatch, clean_env: None) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        telegram.requests, "post", lambda url, **kwargs: calls.append({"url": url, **kwargs}) or FakeResponse()
+    )
+
+    telegram.TelegramBot().status_change(make_alert(status="closed", severity="normal"), "expired", "expired")
+
+    assert calls == []
+
+
+def test_status_change_sends_expired_when_not_closed(monkeypatch: pytest.MonkeyPatch, clean_env: None) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        telegram.requests, "post", lambda url, **kwargs: calls.append({"url": url, **kwargs}) or FakeResponse()
+    )
+
+    telegram.TelegramBot().status_change(make_alert(status="open"), "expired", "timed out")
+
+    assert len(calls) == 1
+    assert "[Expired]" in calls[0]["json"]["text"]
+
+
 def test_multiple_chat_ids_and_failure_does_not_raise(monkeypatch: pytest.MonkeyPatch, clean_env: None) -> None:
     calls: list[dict[str, Any]] = []
 

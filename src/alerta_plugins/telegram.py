@@ -2,7 +2,8 @@
 
 The bundled alerta-telegram plugin only implements post_receive. This plugin
 also sends status transitions (ack, close, expired, etc.) so resolved alerts
-reach operators through the same channel.
+reach operators through the same channel. Housekeeping expiry is skipped when
+the alert was already closed to avoid duplicate resolved notifications.
 """
 
 from __future__ import annotations
@@ -83,6 +84,12 @@ def _format_message(alert: Any, status: str, text: str, config: Any) -> str:
     return message
 
 
+def _should_skip_status_change(alert: Any, status: str) -> bool:
+    new_status = str(status or "").strip().lower()
+    previous_status = str(getattr(alert, "status", "") or "").strip().lower()
+    return new_status == "expired" and previous_status == "closed"
+
+
 def _build_keyboard(alert: Any, status: str, config: Any) -> dict[str, Any] | None:
     webhook_url = str(_setting("TELEGRAM_WEBHOOK_URL", "", config) or "")
     alert_id = str(getattr(alert, "id", "") or "")
@@ -119,6 +126,8 @@ class TelegramBot(PluginBase):
         return None
 
     def status_change(self, alert: Any, status: str, text: str, **kwargs: Any) -> None:
+        if _should_skip_status_change(alert, status):
+            return None
         config = kwargs.get("config")
         self._send(alert, status=str(status), text=str(text or getattr(alert, "text", "") or ""), config=config)
         return None
