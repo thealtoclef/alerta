@@ -18,11 +18,6 @@ on:
       - main
     paths:
       - "version.txt"
-      - "src/**"
-      - "Dockerfile"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/docker-release.yaml"
 
 jobs:
   call-docker-release:
